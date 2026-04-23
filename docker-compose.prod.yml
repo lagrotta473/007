@@ -1,0 +1,67 @@
+# OpenClaw — Docker Compose para Produção
+# Uso: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Este overlay adiciona configurações de produção ao compose base:
+#   - Restart policies mais agressivas
+#   - Resource limits
+#   - Logging estruturado (JSON com rotação)
+#   - Security options hardening
+#   - Read-only root filesystem onde possível
+#
+# Combine com o compose base:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+services:
+  openclaw-gateway:
+    restart: always
+
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+        reservations:
+          cpus: "0.5"
+          memory: 1G
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        labels: "service_name,environment"
+        env: "NODE_ENV,OPENCLAW_GATEWAY_BIND"
+
+    # Security hardening adicional
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=100m
+      - /var/tmp:noexec,nosuid,size=50m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+
+    # Healthcheck mais rigoroso para produção
+    healthcheck:
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  openclaw-cli:
+    restart: "no"
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "3"
